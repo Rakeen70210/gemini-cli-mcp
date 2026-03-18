@@ -1,0 +1,17 @@
+{
+  "servers": {
+    "gemini-cli": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["dist/index.js"],
+      "env": {
+        "GEMINI_CLI_COMMAND": "gemini",
+        "GEMINI_CLI_PROMPT_MODE": "flag",
+        "GEMINI_CLI_PROMPT_FLAG": "--prompt",
+        "GEMINI_CLI_ARGS": "[\"--output-format\",\"text\",\"--approval-mode\",\"plan\"]",
+        "GEMINI_CLI_TIMEOUT_MS": "120000",
+        "NO_COLOR": "1"
+      }
+    }
+  }
+}
