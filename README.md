@@ -1,6 +1,6 @@
 # gemini-cli-mcp
 
-A minimal MCP (Model Context Protocol) server that shells out to a local **Gemini CLI** (`gemini`) and exposes it as a tool to VS Code Copilot Chat.
+A local MCP server that shells out to a local **Gemini CLI** (`gemini`) and exposes durable chat and debate tools for other LLMs.
 
 ## Prereqs
 
@@ -92,36 +92,143 @@ Then use this in your user `mcp.json`:
 }
 ```
 
-## Tool
+## Tools
 
 The server provides these tools:
 
-- `ask` — runs the Gemini CLI once and returns stdout
-- `session.create` — create a server-side session (in-memory)
-- `session.send` — add a user message, get Gemini’s next reply, and store both
-- `session.get` — fetch full transcript/config for a session
-- `session.reset` — clear transcript (keeps system + cliArgs)
-- `session.delete` — delete a session
+- `ask` - one-shot Gemini prompt
+- `health.check` - verify the local Gemini CLI is responsive
+- `session.create` - create a persistent local session
+- `session.list` - list active sessions
+- `session.get` - fetch full session state
+- `session.send` - append a canonical user turn and get Gemini's reply
+- `session.addMessage` - inject a message without calling Gemini
+- `session.summarize` - store a derived session summary without deleting history
+- `session.fork` - copy a session into a new session
+- `session.setModel` - update the session's Gemini model args
+- `session.stats` - message counts and estimated token usage
+- `session.export` - export transcript as `json`, `markdown`, or `text`
+- `session.combine` - bundle multiple sessions into a non-semantic archival export
+- `session.reset` - clear transcript and derived state
+- `session.delete` - delete a session
+- `debate.create` - create a structured debate session
+- `debate.argue` - submit opponent argument, get Gemini rebuttal
+- `debate.opening` - generate Gemini's opening argument when Gemini speaks first
+- `debate.summarize` - request an objective debate summary
+- `debate.get_context` - export judge-ready debate context
+- `debate.conclude` - explicitly end a debate and record why it ended
 
-Inputs:
-- `prompt` (string, required)
-- `args` (string[], optional): extra CLI flags for this call
-- `timeoutMs` (number, optional)
+## Sessions
 
-### Sessions (multi-turn)
-
-Sessions are kept **in memory** by the MCP server process. If VS Code restarts the server, sessions are lost.
+Sessions are persisted to disk by default, so they survive MCP server restarts.
 
 Basic flow:
 
-1. Call `session.create` (optional `system`, optional `cliArgs` like `--model ...`)
-2. Call `session.send` repeatedly with `{ sessionId, message }`
-
-You can pass per-session Gemini CLI args at create time:
+1. Call `session.create`
+2. Call `session.send` repeatedly with:
 
 ```json
-{ "system": "Always reply with a single word.", "cliArgs": ["--model","gemini-3-flash-preview"] }
+{
+  "sessionId": "...",
+  "message": "ping",
+  "idempotencyKey": "session-turn-1",
+  "expectedVersion": 1
+}
 ```
+
+### Idempotency contract
+
+All mutating turn-style tools use `idempotencyKey`.
+
+- If the client times out, retry with the **same** `idempotencyKey`
+- Replaying a committed operation returns the original result instead of duplicating transcript state
+- `expectedVersion` protects against stale writes and out-of-order mutations
+
+### Session mode rules
+
+- Normal chat sessions use `session.send`
+- Debate sessions use `debate.argue`
+- `session.send` is rejected for active debates
+- During an active debate, `session.addMessage` may only be used for non-canonical notes
+
+### Token estimates
+
+`session.stats` returns token counts as a **rough estimate**, not an exact tokenizer value.
+
+## Debates
+
+Debates are typed sessions with:
+
+- fixed topic
+- explicit Gemini and opponent positions
+- optional rules
+- turn caps
+- fairness metadata like `firstSpeaker`, `maxArgumentChars`, and alternating-turn enforcement
+
+Basic flow:
+
+1. Create the debate:
+
+```json
+{
+  "topic": "Should AI be heavily regulated?",
+  "geminiPosition": "Yes, strong regulation is necessary.",
+  "opponentPosition": "No, self-regulation is enough.",
+  "firstSpeaker": "opponent",
+  "maxTurns": 4
+}
+```
+
+2. Drive the debate with `debate.argue`:
+
+```json
+{
+  "sessionId": "...",
+  "argument": "Self-regulation moves faster than government policy.",
+  "idempotencyKey": "debate-turn-1",
+  "expectedVersion": 1
+}
+```
+
+If the debate uses `"firstSpeaker": "gemini"`, call `debate.opening` first:
+
+```json
+{
+  "sessionId": "...",
+  "idempotencyKey": "debate-opening-1",
+  "expectedVersion": 1
+}
+```
+
+3. Export judge-ready context with `debate.get_context`
+
+`debate.get_context` exports only canonical debate turns plus topic, positions, and fairness metadata. This is meant for an external judge model or a human reviewer.
+
+To end a debate before `maxTurns`, call `debate.conclude`:
+
+```json
+{
+  "sessionId": "...",
+  "reason": "manual",
+  "idempotencyKey": "debate-conclude-1",
+  "expectedVersion": 2
+}
+```
+
+## Persistence and cleanup
+
+Sessions are stored one-file-per-session with atomic writes.
+
+Environment variables:
+
+- `GEMINI_MCP_PERSIST` - enable/disable persistence (default `true`)
+- `GEMINI_MCP_STORAGE_DIR` - storage directory (default `~/.gemini-cli-mcp/sessions`)
+- `GEMINI_MCP_SESSION_TTL_MS` - session expiry TTL
+- `GEMINI_MCP_CLEANUP_INTERVAL_MS` - background cleanup interval
+- `GEMINI_MCP_TOKEN_SOFT_LIMIT` - soft prompt token budget used for warnings
+- `GEMINI_MCP_TOKEN_WARN_RATIO` - warning threshold ratio (default `0.8`)
+- `GEMINI_MCP_MAX_RETRIES` - max transient retries before fallback
+- `GEMINI_MCP_RETRY_BASE_MS` - base retry backoff in milliseconds
 
 ## Gemini CLI prompt modes
 
@@ -159,8 +266,15 @@ Default fallbacks:
 ["gemini-2.5-pro","gemini-3-flash-preview","gemini-2.5-flash","gemini-2.5-flash-lite"]
 ```
 
+## Test
+
+```sh
+npm test
+```
+
 ## Troubleshooting
 
 - If you see "Gemini CLI not found": confirm `gemini --help` works in a regular terminal, or set `GEMINI_CLI_COMMAND` to the full path.
+- If calls hang or the client times out: retry the same mutating request with the same `idempotencyKey`.
 - If calls hang: your CLI may be interactive-only. Switch prompt mode or add any "non-interactive" flags your CLI supports.
 - If you see repeated HTTP 429 / capacity errors: switch models (e.g. `gemini-2.5-pro` or `gemini-3-flash-preview`) or set `GEMINI_CLI_FALLBACK_MODELS`.
