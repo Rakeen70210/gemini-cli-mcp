@@ -4,6 +4,12 @@ import {
   getDefaultEnvironment,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
 
+function textContent(result: unknown): string | undefined {
+  if (!result || typeof result !== "object" || !("content" in result)) return undefined;
+  const content = (result as { content?: Array<{ type?: string; text?: string }> }).content;
+  return content?.find((entry) => entry.type === "text")?.text;
+}
+
 try {
   const transport = new StdioClientTransport({
     command: "node",
@@ -32,7 +38,7 @@ try {
       prompt: "Say 'pong' and nothing else.",
     },
   });
-  const oneShotText = oneShot.content.find((c) => c.type === "text")?.text;
+  const oneShotText = textContent(oneShot);
   process.stdout.write(`ask => ${oneShotText ?? "(no text)"}\n`);
 
   // Session (multi-turn)
@@ -42,7 +48,7 @@ try {
       system: "Always reply with exactly the single word 'pong'.",
     },
   });
-  const sessionId = created.content.find((c) => c.type === "text")?.text?.trim();
+  const sessionId = textContent(created)?.trim();
   if (!sessionId) {
     throw new Error("Failed to create session (no sessionId returned)");
   }
@@ -52,9 +58,11 @@ try {
     arguments: {
       sessionId,
       message: "ping",
+      idempotencyKey: "session-turn-1",
+      expectedVersion: 1,
     },
   });
-  const turn1Text = turn1.content.find((c) => c.type === "text")?.text;
+  const turn1Text = textContent(turn1);
   process.stdout.write(`session.send #1 => ${turn1Text ?? "(no text)"}\n`);
 
   const turn2 = await client.callTool({
@@ -62,17 +70,60 @@ try {
     arguments: {
       sessionId,
       message: "again",
+      idempotencyKey: "session-turn-2",
+      expectedVersion: 2,
     },
   });
-  const turn2Text = turn2.content.find((c) => c.type === "text")?.text;
+  const turn2Text = textContent(turn2);
   process.stdout.write(`session.send #2 => ${turn2Text ?? "(no text)"}\n`);
 
   const session = await client.callTool({
     name: "session.get",
     arguments: { sessionId },
   });
-  const sessionSummary = session.content.find((c) => c.type === "text")?.text;
+  const sessionSummary = textContent(session);
   process.stdout.write(`session.get => ${sessionSummary ?? "(no text)"}\n`);
+
+  const stats = await client.callTool({
+    name: "session.stats",
+    arguments: { sessionId },
+  });
+  const statsText = textContent(stats);
+  process.stdout.write(`session.stats => ${statsText ?? "(no text)"}\n`);
+
+  const debate = await client.callTool({
+    name: "debate.create",
+    arguments: {
+      topic: "Should local MCP servers prefer explicit tool workflows?",
+      geminiPosition: "Yes, explicit workflows improve reliability.",
+      opponentPosition: "No, generic session tools are enough.",
+      firstSpeaker: "opponent",
+      maxTurns: 1,
+    },
+  });
+  const debateSessionId = textContent(debate)?.trim();
+  if (!debateSessionId) {
+    throw new Error("Failed to create debate session (no sessionId returned)");
+  }
+
+  const debateTurn = await client.callTool({
+    name: "debate.argue",
+    arguments: {
+      sessionId: debateSessionId,
+      argument: "Generic tools are enough because LLMs can infer the structure.",
+      idempotencyKey: "debate-turn-1",
+      expectedVersion: 1,
+    },
+  });
+  const debateTurnText = textContent(debateTurn);
+  process.stdout.write(`debate.argue => ${debateTurnText ?? "(no text)"}\n`);
+
+  const debateContext = await client.callTool({
+    name: "debate.get_context",
+    arguments: { sessionId: debateSessionId, format: "text" },
+  });
+  const debateContextText = textContent(debateContext);
+  process.stdout.write(`debate.get_context => ${debateContextText ?? "(no text)"}\n`);
 
   await transport.close();
 } catch (err) {
