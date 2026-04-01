@@ -61,5 +61,49 @@ test("failOperation preserves version and marks the operation as failed", () => 
   failOperation(session, "failure-key", "boom");
 
   assert.equal(session.version, 1);
-  assert.equal(session.operations.at(-1)?.status, "failed");
+  assert.equal(session.operations[session.operations.length - 1]?.status, "failed");
+});
+
+test("beginOperation reuses a failed operation instead of appending duplicates", () => {
+  const session = createSession({});
+
+  const started = beginOperation(session, {
+    tool: "session.send",
+    idempotencyKey: "retry-key",
+    expectedVersion: 1,
+  });
+
+  assert.equal(started.kind, "started");
+  failOperation(session, "retry-key", "boom");
+
+  const retried = beginOperation(session, {
+    tool: "session.send",
+    idempotencyKey: "retry-key",
+    expectedVersion: 1,
+  });
+
+  assert.equal(retried.kind, "started");
+  assert.equal(session.operations.length, 1);
+  assert.equal(session.operations[0]?.status, "started");
+  assert.equal(session.operations[0]?.error, undefined);
+});
+
+test("beginOperation rejects duplicate in-flight keys", () => {
+  const session = createSession({});
+
+  const started = beginOperation(session, {
+    tool: "session.send",
+    idempotencyKey: "in-flight",
+    expectedVersion: 1,
+  });
+
+  assert.equal(started.kind, "started");
+
+  const duplicate = beginOperation(session, {
+    tool: "session.send",
+    idempotencyKey: "in-flight",
+    expectedVersion: 1,
+  });
+
+  assert.equal(duplicate.kind, "conflict");
 });

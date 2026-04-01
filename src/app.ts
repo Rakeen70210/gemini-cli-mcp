@@ -16,6 +16,8 @@ import {
   type ChatMessage,
   type Session,
   type SessionMode,
+  type StoredSession,
+  toStoredSession,
 } from "./state.js";
 
 export type GeminiRunResult = {
@@ -175,6 +177,10 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+function sessionSnapshot(session: Session): StoredSession {
+  return toStoredSession(clone(session));
+}
+
 export function createApp(options: AppOptions) {
   const sessions = new Map<string, Session>();
   const persist = options.persist ?? true;
@@ -278,6 +284,7 @@ export function createApp(options: AppOptions) {
   }
 
   function startCleanupTimer(): void {
+    if (cleanupTimer) clearInterval(cleanupTimer);
     cleanupTimer?.unref?.();
     cleanupTimer = setInterval(async () => {
       const now = Date.now();
@@ -347,8 +354,8 @@ export function createApp(options: AppOptions) {
     async createSession(input: { system?: string; cliArgs?: string[]; participants?: string[] }) {
       return createSessionRecord(input);
     },
-    async getSession(input: { sessionId: string }): Promise<Session> {
-      return clone(getSessionOrThrow(input.sessionId));
+    async getSession(input: { sessionId: string }): Promise<StoredSession> {
+      return sessionSnapshot(getSessionOrThrow(input.sessionId));
     },
     async listSessions(): Promise<Array<{ sessionId: string; createdAt: string; updatedAt: string; mode: SessionMode; messageCount: number; system?: string }>> {
       return [...sessions.values()].map((session) => ({
@@ -492,7 +499,7 @@ export function createApp(options: AppOptions) {
     async exportSession(input: { sessionId: string; format: "json" | "markdown" | "text" }) {
       const session = getSessionOrThrow(input.sessionId);
       if (input.format === "json") {
-        return { format: input.format, content: JSON.stringify(session, null, 2) };
+        return { format: input.format, content: JSON.stringify(sessionSnapshot(session), null, 2) };
       }
 
       const lines: string[] = [];
@@ -646,6 +653,8 @@ export function createApp(options: AppOptions) {
         debate.currentTurn += 1;
         if (debate.maxTurns && debate.currentTurn >= debate.maxTurns) {
           debate.status = "concluded";
+          debate.concludedReason = "max_turns";
+          debate.concludedAt = nowIso();
         }
         session.updatedAt = nowIso();
         return {
@@ -684,6 +693,19 @@ export function createApp(options: AppOptions) {
       const debate = session.debate;
       if (session.mode !== "debate" || !debate) {
         throw new Error("This session is not a debate.");
+      }
+      if (debate.status === "concluded") {
+        const replay = getCommittedOperationResult(session, input.idempotencyKey);
+        if (replay !== undefined) {
+          return replay as {
+            sessionId: string;
+            status: "concluded";
+            reason: "manual" | "max_turns" | "concession" | "timeout" | undefined;
+            concludedAt: string | undefined;
+            updatedAt: string;
+          };
+        }
+        throw new Error("This debate has already concluded.");
       }
 
       return mutate(session, { ...input, tool: "debate.conclude" }, async () => {

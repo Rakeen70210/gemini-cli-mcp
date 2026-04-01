@@ -72,6 +72,22 @@ export type BeginOperationResult =
   | { kind: "replay"; operation: SessionOperation; result: unknown }
   | { kind: "conflict"; message: string };
 
+function findLatestOperation(session: Session, idempotencyKey: string): SessionOperation | undefined {
+  for (let index = session.operations.length - 1; index >= 0; index -= 1) {
+    const operation = session.operations[index];
+    if (operation.key === idempotencyKey) return operation;
+  }
+  return undefined;
+}
+
+function findLatestCommittedOperation(session: Session, idempotencyKey: string): SessionOperation | undefined {
+  for (let index = session.operations.length - 1; index >= 0; index -= 1) {
+    const operation = session.operations[index];
+    if (operation.key === idempotencyKey && operation.status === "committed") return operation;
+  }
+  return undefined;
+}
+
 function nowIso(): string {
   return new Date().toISOString();
 }
@@ -180,16 +196,19 @@ function touchSession(session: Session): void {
 }
 
 export function getCommittedOperationResult(session: Session, idempotencyKey: string): unknown {
-  return session.operations.find((operation) => operation.key === idempotencyKey && operation.status === "committed")?.result;
+  return findLatestCommittedOperation(session, idempotencyKey)?.result;
 }
 
 export function beginOperation(
   session: Session,
   input: { tool: string; idempotencyKey: string; expectedVersion?: number },
 ): BeginOperationResult {
-  const existing = session.operations.find((operation) => operation.key === input.idempotencyKey);
+  const existing = findLatestOperation(session, input.idempotencyKey);
   if (existing?.status === "committed") {
     return { kind: "replay", operation: existing, result: existing.result };
+  }
+  if (existing?.status === "started") {
+    return { kind: "conflict", message: `Operation already in progress: ${input.idempotencyKey}` };
   }
 
   if (input.expectedVersion !== undefined && input.expectedVersion !== session.version) {
@@ -199,20 +218,28 @@ export function beginOperation(
     };
   }
 
-  const operation: SessionOperation = {
+  const operation = existing ?? {
     key: input.idempotencyKey,
     tool: input.tool,
     expectedVersion: input.expectedVersion ?? session.version,
-    status: "started",
+    status: "started" as const,
     createdAt: nowIso(),
   };
-  session.operations.push(operation);
+  operation.tool = input.tool;
+  operation.expectedVersion = input.expectedVersion ?? session.version;
+  operation.status = "started";
+  operation.createdAt = nowIso();
+  delete operation.result;
+  delete operation.error;
+  if (!existing) {
+    session.operations.push(operation);
+  }
   touchSession(session);
   return { kind: "started", operation };
 }
 
 export function commitOperation(session: Session, idempotencyKey: string, result: unknown): void {
-  const operation = session.operations.find((entry) => entry.key === idempotencyKey);
+  const operation = findLatestOperation(session, idempotencyKey);
   if (!operation) {
     throw new Error(`Unknown operation: ${idempotencyKey}`);
   }
@@ -224,7 +251,7 @@ export function commitOperation(session: Session, idempotencyKey: string, result
 }
 
 export function failOperation(session: Session, idempotencyKey: string, error: string): void {
-  const operation = session.operations.find((entry) => entry.key === idempotencyKey);
+  const operation = findLatestOperation(session, idempotencyKey);
   if (!operation) {
     throw new Error(`Unknown operation: ${idempotencyKey}`);
   }

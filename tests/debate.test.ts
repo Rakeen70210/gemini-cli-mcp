@@ -60,6 +60,8 @@ test("argueDebate appends canonical turns, enforces limits, and concludes on max
   assert.equal(session.messages.length, 2);
   assert.equal(session.debate?.currentTurn, 1);
   assert.equal(session.debate?.status, "concluded");
+  assert.equal(session.debate?.concludedReason, "max_turns");
+  assert.ok(session.debate?.concludedAt);
 });
 
 test("gemini-first debates require an opening turn before opponent arguments", async () => {
@@ -226,5 +228,51 @@ test("concludeDebate manually ends an active debate and blocks further turns", a
         expectedVersion: 2,
       }),
     /concluded/,
+  );
+});
+
+test("concludeDebate rejects a second conclusion unless replayed through idempotency", async () => {
+  const app = createApp({
+    persist: false,
+    runGemini: async () => ({
+      isError: false,
+      stdout: "Gemini rebuttal",
+      stderr: "",
+      text: "Gemini rebuttal",
+    }),
+  });
+
+  const created = await app.createDebate({
+    topic: "Model transparency",
+    geminiPosition: "mandatory disclosures",
+    opponentPosition: "market choice is enough",
+    firstSpeaker: "opponent",
+  });
+
+  const first = await app.concludeDebate({
+    sessionId: created.sessionId,
+    reason: "manual",
+    idempotencyKey: "conclude-1",
+    expectedVersion: 1,
+  });
+
+  const replay = await app.concludeDebate({
+    sessionId: created.sessionId,
+    reason: "manual",
+    idempotencyKey: "conclude-1",
+    expectedVersion: 2,
+  });
+
+  assert.deepEqual(replay, first);
+
+  await assert.rejects(
+    () =>
+      app.concludeDebate({
+        sessionId: created.sessionId,
+        reason: "timeout",
+        idempotencyKey: "conclude-2",
+        expectedVersion: 2,
+      }),
+    /already concluded/,
   );
 });

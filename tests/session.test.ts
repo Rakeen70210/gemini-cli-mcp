@@ -133,3 +133,17 @@ test("sendMessage is rejected for active debate sessions", async () => {
     /Use debate\.argue/,
   );
 });
+
+test("session.get and json export omit runtime-only fields", async () => {
+  const app = createApp({
+    persist: false,
+    runGemini: async () => ({ isError: false, stdout: "ok", stderr: "", text: "ok" }),
+  });
+
+  const created = await app.createSession({ system: "test" });
+  const session = await app.getSession({ sessionId: created.sessionId });
+  const exported = await app.exportSession({ sessionId: created.sessionId, format: "json" });
+
+  assert.equal("chain" in session, false);
+  assert.doesNotMatch(exported.content, /"chain"/);
+});
