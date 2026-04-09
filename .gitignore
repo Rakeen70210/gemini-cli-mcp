@@ -5,3 +5,5 @@ coverage/
 *.log
 .DS_Store
 .worktrees/
+
+# Project knowledge local-only state
