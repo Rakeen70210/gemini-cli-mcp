@@ -43,7 +43,7 @@ try {
 
   // Session (multi-turn)
   const created = await client.callTool({
-    name: "session.create",
+    name: "session_create",
     arguments: {
       system: "Always reply with exactly the single word 'pong'.",
     },
@@ -54,7 +54,7 @@ try {
   }
 
   const turn1 = await client.callTool({
-    name: "session.send",
+    name: "session_send",
     arguments: {
       sessionId,
       message: "ping",
@@ -63,10 +63,10 @@ try {
     },
   });
   const turn1Text = textContent(turn1);
-  process.stdout.write(`session.send #1 => ${turn1Text ?? "(no text)"}\n`);
+  process.stdout.write(`session_send #1 => ${turn1Text ?? "(no text)"}\n`);
 
   const turn2 = await client.callTool({
-    name: "session.send",
+    name: "session_send",
     arguments: {
       sessionId,
       message: "again",
@@ -75,24 +75,24 @@ try {
     },
   });
   const turn2Text = textContent(turn2);
-  process.stdout.write(`session.send #2 => ${turn2Text ?? "(no text)"}\n`);
+  process.stdout.write(`session_send #2 => ${turn2Text ?? "(no text)"}\n`);
 
   const session = await client.callTool({
-    name: "session.get",
+    name: "session_get",
     arguments: { sessionId },
   });
   const sessionSummary = textContent(session);
-  process.stdout.write(`session.get => ${sessionSummary ?? "(no text)"}\n`);
+  process.stdout.write(`session_get => ${sessionSummary ?? "(no text)"}\n`);
 
   const stats = await client.callTool({
-    name: "session.stats",
+    name: "session_stats",
     arguments: { sessionId },
   });
   const statsText = textContent(stats);
-  process.stdout.write(`session.stats => ${statsText ?? "(no text)"}\n`);
+  process.stdout.write(`session_stats => ${statsText ?? "(no text)"}\n`);
 
   const debate = await client.callTool({
-    name: "debate.create",
+    name: "debate_create",
     arguments: {
       topic: "Should local MCP servers prefer explicit tool workflows?",
       geminiPosition: "Yes, explicit workflows improve reliability.",
@@ -107,7 +107,7 @@ try {
   }
 
   const debateTurn = await client.callTool({
-    name: "debate.argue",
+    name: "debate_argue",
     arguments: {
       sessionId: debateSessionId,
       argument: "Generic tools are enough because LLMs can infer the structure.",
@@ -116,14 +116,14 @@ try {
     },
   });
   const debateTurnText = textContent(debateTurn);
-  process.stdout.write(`debate.argue => ${debateTurnText ?? "(no text)"}\n`);
+  process.stdout.write(`debate_argue => ${debateTurnText ?? "(no text)"}\n`);
 
   const debateContext = await client.callTool({
-    name: "debate.get_context",
+    name: "debate_get_context",
     arguments: { sessionId: debateSessionId, format: "text" },
   });
   const debateContextText = textContent(debateContext);
-  process.stdout.write(`debate.get_context => ${debateContextText ?? "(no text)"}\n`);
+  process.stdout.write(`debate_get_context => ${debateContextText ?? "(no text)"}\n`);
 
   await transport.close();
 } catch (err) {

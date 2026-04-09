@@ -328,7 +328,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "health.check",
+  "health_check",
   {
     title: "Gemini CLI: Health Check",
     description: "Checks whether the local Gemini CLI is reachable and responsive.",
@@ -345,7 +345,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.create",
+  "session_create",
   {
     title: "Gemini CLI: Create Session",
     description: "Creates a persistent local chat session for multi-turn Gemini conversations.",
@@ -362,7 +362,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.list",
+  "session_list",
   {
     title: "Gemini CLI: List Sessions",
     description: "Lists active local sessions with lightweight metadata.",
@@ -378,7 +378,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.get",
+  "session_get",
   {
     title: "Gemini CLI: Get Session",
     description: "Returns the full session state, transcript, summary, and debate metadata if present.",
@@ -398,7 +398,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.send",
+  "session_send",
   {
     title: "Gemini CLI: Send Message",
     description: "Appends a canonical user message to a chat session, gets Gemini's reply, and makes retries safe with idempotencyKey.",
@@ -422,7 +422,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.addMessage",
+  "session_add_message",
   {
     title: "Gemini CLI: Add Message",
     description: "Injects a message into a session without calling Gemini. During active debates only non-canonical notes are allowed.",
@@ -447,7 +447,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.summarize",
+  "session_summarize",
   {
     title: "Gemini CLI: Summarize Session",
     description: "Stores a derived summary of the canonical conversation without deleting the original transcript.",
@@ -469,7 +469,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.fork",
+  "session_fork",
   {
     title: "Gemini CLI: Fork Session",
     description: "Creates a new session by copying an existing transcript and configuration.",
@@ -486,7 +486,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.setModel",
+  "session_set_model",
   {
     title: "Gemini CLI: Set Session Model",
     description: "Updates the Gemini model args for future calls in a session.",
@@ -508,7 +508,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.stats",
+  "session_stats",
   {
     title: "Gemini CLI: Session Stats",
     description: "Returns session metrics including message counts and estimated token usage. Token counts are estimates, not exact tokenizer values.",
@@ -525,7 +525,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.export",
+  "session_export",
   {
     title: "Gemini CLI: Export Session",
     description: "Exports a session transcript in json, markdown, or plain text.",
@@ -542,7 +542,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.combine",
+  "session_combine",
   {
     title: "Gemini CLI: Combine Sessions",
     description: "Bundles multiple sessions into a non-semantic archival export with preserved provenance. This is not a reasoning merge.",
@@ -559,7 +559,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.reset",
+  "session_reset",
   {
     title: "Gemini CLI: Reset Session",
     description: "Clears a session transcript and derived summaries. Active debates must be concluded first.",
@@ -576,7 +576,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "session.delete",
+  "session_delete",
   {
     title: "Gemini CLI: Delete Session",
     description: "Deletes a session and its persisted state.",
@@ -589,7 +589,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "debate.create",
+  "debate_create",
   {
     title: "Gemini CLI: Create Debate",
     description: "Creates a structured debate session with fixed positions and fairness controls for other LLMs to drive.",
@@ -615,7 +615,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "debate.argue",
+  "debate_argue",
   {
     title: "Gemini CLI: Debate Argue",
     description: "Submits the opponent argument to an active debate and returns Gemini's next canonical rebuttal. Retries must reuse idempotencyKey.",
@@ -638,7 +638,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "debate.opening",
+  "debate_opening",
   {
     title: "Gemini CLI: Debate Opening",
     description: "Generates Gemini's opening argument when a debate is configured with firstSpeaker=gemini.",
@@ -660,7 +660,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "debate.summarize",
+  "debate_summarize",
   {
     title: "Gemini CLI: Debate Summarize",
     description: "Produces an objective summary of the debate so far without declaring a winner.",
@@ -682,7 +682,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "debate.get_context",
+  "debate_get_context",
   {
     title: "Gemini CLI: Debate Context",
     description: "Exports judge-ready debate context with topic, positions, fairness metadata, and canonical transcript only.",
@@ -699,7 +699,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "debate.conclude",
+  "debate_conclude",
   {
     title: "Gemini CLI: Debate Conclude",
     description: "Explicitly concludes a debate early and records why it ended, so no further canonical turns can be added.",

@@ -97,26 +97,26 @@ Then use this in your user `mcp.json`:
 The server provides these tools:
 
 - `ask` - one-shot Gemini prompt
-- `health.check` - verify the local Gemini CLI is responsive
-- `session.create` - create a persistent local session
-- `session.list` - list active sessions
-- `session.get` - fetch full session state
-- `session.send` - append a canonical user turn and get Gemini's reply
-- `session.addMessage` - inject a message without calling Gemini
-- `session.summarize` - store a derived session summary without deleting history
-- `session.fork` - copy a session into a new session
-- `session.setModel` - update the session's Gemini model args
-- `session.stats` - message counts and estimated token usage
-- `session.export` - export transcript as `json`, `markdown`, or `text`
-- `session.combine` - bundle multiple sessions into a non-semantic archival export
-- `session.reset` - clear transcript and derived state
-- `session.delete` - delete a session
-- `debate.create` - create a structured debate session
-- `debate.argue` - submit opponent argument, get Gemini rebuttal
-- `debate.opening` - generate Gemini's opening argument when Gemini speaks first
-- `debate.summarize` - request an objective debate summary
-- `debate.get_context` - export judge-ready debate context
-- `debate.conclude` - explicitly end a debate and record why it ended
+- `health_check` - verify the local Gemini CLI is responsive
+- `session_create` - create a persistent local session
+- `session_list` - list active sessions
+- `session_get` - fetch full session state
+- `session_send` - append a canonical user turn and get Gemini's reply
+- `session_add_message` - inject a message without calling Gemini
+- `session_summarize` - store a derived session summary without deleting history
+- `session_fork` - copy a session into a new session
+- `session_set_model` - update the session's Gemini model args
+- `session_stats` - message counts and estimated token usage
+- `session_export` - export transcript as `json`, `markdown`, or `text`
+- `session_combine` - bundle multiple sessions into a non-semantic archival export
+- `session_reset` - clear transcript and derived state
+- `session_delete` - delete a session
+- `debate_create` - create a structured debate session
+- `debate_argue` - submit opponent argument, get Gemini rebuttal
+- `debate_opening` - generate Gemini's opening argument when Gemini speaks first
+- `debate_summarize` - request an objective debate summary
+- `debate_get_context` - export judge-ready debate context
+- `debate_conclude` - explicitly end a debate and record why it ended
 
 ## Sessions
 
@@ -124,8 +124,8 @@ Sessions are persisted to disk by default, so they survive MCP server restarts.
 
 Basic flow:
 
-1. Call `session.create`
-2. Call `session.send` repeatedly with:
+1. Call `session_create`
+2. Call `session_send` repeatedly with:
 
 ```json
 {
@@ -146,14 +146,14 @@ All mutating turn-style tools use `idempotencyKey`.
 
 ### Session mode rules
 
-- Normal chat sessions use `session.send`
-- Debate sessions use `debate.argue`
-- `session.send` is rejected for active debates
-- During an active debate, `session.addMessage` may only be used for non-canonical notes
+- Normal chat sessions use `session_send`
+- Debate sessions use `debate_argue`
+- `session_send` is rejected for active debates
+- During an active debate, `session_add_message` may only be used for non-canonical notes
 
 ### Token estimates
 
-`session.stats` returns token counts as a **rough estimate**, not an exact tokenizer value.
+`session_stats` returns token counts as a **rough estimate**, not an exact tokenizer value.
 
 ## Debates
 
@@ -179,7 +179,7 @@ Basic flow:
 }
 ```
 
-2. Drive the debate with `debate.argue`:
+2. Drive the debate with `debate_argue`:
 
 ```json
 {
@@ -190,7 +190,7 @@ Basic flow:
 }
 ```
 
-If the debate uses `"firstSpeaker": "gemini"`, call `debate.opening` first:
+If the debate uses `"firstSpeaker": "gemini"`, call `debate_opening` first:
 
 ```json
 {
@@ -200,11 +200,11 @@ If the debate uses `"firstSpeaker": "gemini"`, call `debate.opening` first:
 }
 ```
 
-3. Export judge-ready context with `debate.get_context`
+3. Export judge-ready context with `debate_get_context`
 
-`debate.get_context` exports only canonical debate turns plus topic, positions, and fairness metadata. This is meant for an external judge model or a human reviewer.
+`debate_get_context` exports only canonical debate turns plus topic, positions, and fairness metadata. This is meant for an external judge model or a human reviewer.
 
-To end a debate before `maxTurns`, call `debate.conclude`:
+To end a debate before `maxTurns`, call `debate_conclude`:
 
 ```json
 {
